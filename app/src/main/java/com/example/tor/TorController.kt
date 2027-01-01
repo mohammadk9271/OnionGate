@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.ServiceConnection
+import android.os.Build
+import android.os.FileObserver
 import android.os.IBinder
 import androidx.core.content.ContextCompat
 import com.example.data.SettingsRepository
@@ -54,6 +56,7 @@ class TorController(
     private var isReceiverRegistered = false
     private var attachedControlConnection: TorControlConnection? = null
     private var monitorJob: Job? = null
+    private var cacheObserver: FileObserver? = null
 
     private val progressRegex = Regex("""PROGRESS=(\d+)""")
     private val summaryRegex = Regex("""SUMMARY="([^"]+)"""")
@@ -83,6 +86,8 @@ class TorController(
                 }
 
                 TorService.STATUS_STARTING -> {
+                    ensureTorDirectories(logIfRecreated = true)
+                    startCacheObserver()
                     _uiState.update {
                         it.copy(
                             connectionState = TorConnectionState.STARTING,
@@ -95,6 +100,7 @@ class TorController(
                 }
 
                 TorService.STATUS_ON -> {
+                    ensureTorDirectories(logIfRecreated = true)
                     val socks = runCatching { torService?.socksPort ?: -1 }.getOrDefault(-1)
                     val http = runCatching { torService?.httpTunnelPort ?: -1 }.getOrDefault(-1)
                     _uiState.update {
@@ -211,6 +217,7 @@ class TorController(
             )
         }
         monitorJob?.cancel()
+        stopCacheObserver()
         detachEventListener()
 
         if (isBound) {
@@ -347,6 +354,7 @@ class TorController(
 
     fun release() {
         monitorJob?.cancel()
+        stopCacheObserver()
         detachEventListener()
         if (isReceiverRegistered) {
             runCatching { appContext.unregisterReceiver(statusReceiver) }
@@ -371,24 +379,91 @@ class TorController(
         isReceiverRegistered = true
     }
 
-    private fun ensureTorDirectories() {
+    private fun ensureTorDirectories(logIfRecreated: Boolean = false) {
         val torrcParent = runCatching { TorService.getTorrc(appContext).parentFile }.getOrNull()
+        val torDataDir = torrcParent?.let { File(it, "data") }
         val torCacheDir = File(appContext.cacheDir, "TorService")
         val torFilesDir = File(appContext.filesDir, "TorService")
-        listOfNotNull(torrcParent, torCacheDir, torFilesDir).forEach { dir ->
+
+        listOfNotNull(appContext.cacheDir, torrcParent, torDataDir, torCacheDir, torFilesDir).forEach { dir ->
+            val wasMissing = !dir.exists() || !dir.isDirectory
+            if (dir.exists() && !dir.isDirectory) {
+                runCatching { dir.delete() }
+            }
             if (!dir.exists()) {
-                dir.mkdirs()
+                val created = runCatching { dir.mkdirs() }.getOrDefault(false)
+                if (!created && !dir.exists()) {
+                    appendLog(LogLevel.WARN, "Could not create Tor directory: ${dir.absolutePath}")
+                    return@forEach
+                }
             }
             runCatching {
                 dir.setReadable(true, true)
                 dir.setWritable(true, true)
                 dir.setExecutable(true, true)
             }
+            if (logIfRecreated && wasMissing && dir == torCacheDir) {
+                appendLog(LogLevel.INFO, "Recreated missing Tor cache directory")
+            }
+        }
+
+        if (torCacheDir.exists() && torCacheDir.isDirectory) {
+            if (!torCacheDir.canWrite()) {
+                appendLog(LogLevel.WARN, "Tor cache directory is not writable: ${torCacheDir.absolutePath}")
+            }
+            val journal = File(torCacheDir, "cached-microdescs.new")
+            if (!journal.exists() && _uiState.value.connectionState != TorConnectionState.ON) {
+                runCatching {
+                    journal.createNewFile()
+                    journal.setReadable(true, true)
+                    journal.setWritable(true, true)
+                }.onFailure { err ->
+                    appendLog(LogLevel.WARN, "Could not pre-create microdesc journal: ${err.message}")
+                }
+            }
         }
     }
 
+    private fun startCacheObserver() {
+        if (cacheObserver != null) return
+        val parentCache = appContext.cacheDir
+        if (!parentCache.exists()) {
+            parentCache.mkdirs()
+        }
+        val mask = FileObserver.DELETE or FileObserver.DELETE_SELF or FileObserver.MOVED_FROM
+        val onEvent: (Int, String?) -> Unit = { _, path ->
+            if (path == null || path == "TorService") {
+                ensureTorDirectories(logIfRecreated = true)
+            }
+        }
+        val observer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            object : FileObserver(parentCache, mask) {
+                override fun onEvent(event: Int, path: String?) {
+                    onEvent(event, path)
+                }
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            object : FileObserver(parentCache.absolutePath, mask) {
+                override fun onEvent(event: Int, path: String?) {
+                    onEvent(event, path)
+                }
+            }
+        }
+        runCatching {
+            observer.startWatching()
+            cacheObserver = observer
+        }
+    }
+
+    private fun stopCacheObserver() {
+        val existing = cacheObserver ?: return
+        runCatching { existing.stopWatching() }
+        cacheObserver = null
+    }
+
     private fun writeTorrc(settings: TorSettings) {
-        ensureTorDirectories()
+        ensureTorDirectories(logIfRecreated = false)
         val torrcFile = TorService.getTorrc(appContext)
         torrcFile.parentFile?.mkdirs()
         torrcFile.writeText(settingsRepository.buildTorrcContent(settings))
@@ -396,10 +471,12 @@ class TorController(
 
     private fun startControlMonitor() {
         if (monitorJob?.isActive == true) return
+        startCacheObserver()
         monitorJob = scope.launch {
             while (isActive) {
-                if (!File(appContext.cacheDir, "TorService").exists()) {
-                    ensureTorDirectories()
+                val torCacheDir = File(appContext.cacheDir, "TorService")
+                if (!torCacheDir.isDirectory) {
+                    ensureTorDirectories(logIfRecreated = true)
                 }
                 attachEventListenerIfReady()
                 val svc = torService
@@ -450,6 +527,9 @@ class TorController(
                 if (data.contains("BOOTSTRAP")) {
                     val progress = progressRegex.find(data)?.groupValues?.getOrNull(1)?.toIntOrNull()
                     val summary = summaryRegex.find(data)?.groupValues?.getOrNull(1)
+                    if (progress != null && progress in 30..60) {
+                        ensureTorDirectories(logIfRecreated = true)
+                    }
                     _uiState.update { current ->
                         current.copy(
                             bootstrapPercent = progress ?: current.bootstrapPercent,
@@ -467,7 +547,15 @@ class TorController(
                 }
             }
 
-            "WARN" -> appendLog(LogLevel.WARN, data)
+            "WARN" -> {
+                if (data.contains("cache/TorService", ignoreCase = true) ||
+                    data.contains("No such file or directory", ignoreCase = true)
+                ) {
+                    ensureTorDirectories(logIfRecreated = true)
+                }
+                appendLog(LogLevel.WARN, data)
+            }
+
             "ERR" -> {
                 appendLog(LogLevel.ERROR, data)
                 _uiState.update { it.copy(errorMessage = data) }

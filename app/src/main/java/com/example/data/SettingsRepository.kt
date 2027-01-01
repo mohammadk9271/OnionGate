@@ -43,6 +43,9 @@ class SettingsRepository(private val context: Context) {
 
     fun buildTorrcContent(settings: TorSettings): String {
         val torCacheDir = java.io.File(context.cacheDir, "TorService")
+        if (torCacheDir.exists() && !torCacheDir.isDirectory) {
+            torCacheDir.delete()
+        }
         if (!torCacheDir.exists()) {
             torCacheDir.mkdirs()
         }
@@ -52,6 +55,7 @@ class SettingsRepository(private val context: Context) {
 
         val lines = mutableListOf<String>()
         lines.add("CacheDirectory $cachePath")
+        lines.add("AvoidDiskWrites 0")
         lines.add(if (settings.useFixedSocksPort) "SocksPort 9050" else "SocksPort auto")
         if (settings.enableHttpTunnel) {
             lines.add("HTTPTunnelPort auto")
