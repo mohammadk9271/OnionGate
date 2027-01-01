@@ -310,20 +310,29 @@ class TorController(
             val torDir = runCatching { TorService.getTorrc(appContext).parentFile }
                 .getOrNull()
                 ?: File(appContext.filesDir, "tor")
-            val cacheCandidates = listOf(
-                File(torDir, "cached-certs"),
-                File(torDir, "cached-consensus"),
-                File(torDir, "cached-microdesc-consensus"),
-                File(torDir, "cached-microdescs"),
-                File(torDir, "cached-microdescs.new"),
-                File(torDir, "state")
+            val cacheDir = File(appContext.cacheDir, "TorService")
+            val dirs = listOf(torDir, cacheDir)
+            val cacheFileNames = listOf(
+                "cached-certs",
+                "cached-certs.tmp",
+                "cached-consensus",
+                "cached-microdesc-consensus",
+                "unverified-microdesc-consensus",
+                "unverified-microdesc-consensus.tmp",
+                "cached-microdescs",
+                "cached-microdescs.new",
+                "state"
             )
             var deleted = 0
-            cacheCandidates.forEach { file ->
-                if (file.exists() && file.deleteRecursively()) {
-                    deleted++
+            dirs.forEach { dir ->
+                cacheFileNames.forEach { name ->
+                    val file = File(dir, name)
+                    if (file.exists() && file.deleteRecursively()) {
+                        deleted++
+                    }
                 }
             }
+            ensureTorDirectories()
             appendLog(LogLevel.INFO, "Cleared $deleted cached Tor state files")
         }
     }
@@ -362,7 +371,24 @@ class TorController(
         isReceiverRegistered = true
     }
 
+    private fun ensureTorDirectories() {
+        val torrcParent = runCatching { TorService.getTorrc(appContext).parentFile }.getOrNull()
+        val torCacheDir = File(appContext.cacheDir, "TorService")
+        val torFilesDir = File(appContext.filesDir, "TorService")
+        listOfNotNull(torrcParent, torCacheDir, torFilesDir).forEach { dir ->
+            if (!dir.exists()) {
+                dir.mkdirs()
+            }
+            runCatching {
+                dir.setReadable(true, true)
+                dir.setWritable(true, true)
+                dir.setExecutable(true, true)
+            }
+        }
+    }
+
     private fun writeTorrc(settings: TorSettings) {
+        ensureTorDirectories()
         val torrcFile = TorService.getTorrc(appContext)
         torrcFile.parentFile?.mkdirs()
         torrcFile.writeText(settingsRepository.buildTorrcContent(settings))
@@ -449,13 +475,17 @@ class TorController(
     }
 
     private fun appendLog(level: LogLevel, message: String) {
-        val entry = TorLogEntry(
-            id = logIdCounter.getAndIncrement(),
-            timestamp = timeFormatter.format(Date()),
-            level = level,
-            message = message
-        )
         _uiState.update { current ->
+            val latest = current.logs.firstOrNull()
+            if (latest != null && latest.level == level && latest.message == message) {
+                return@update current
+            }
+            val entry = TorLogEntry(
+                id = logIdCounter.getAndIncrement(),
+                timestamp = timeFormatter.format(Date()),
+                level = level,
+                message = message
+            )
             val updated = (listOf(entry) + current.logs).take(250)
             current.copy(logs = updated)
         }
