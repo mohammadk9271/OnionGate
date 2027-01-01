@@ -55,10 +55,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import android.content.ClipData
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,13 +69,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -83,6 +85,7 @@ import com.example.tor.TorUiState
 import com.example.ui.theme.MonoFontFamily
 import com.example.vpn.VpnStatus
 import com.example.vpn.VpnUiState
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 @Composable
@@ -97,7 +100,8 @@ fun ConnectScreen(
     onCopyText: (String, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val clipboardManager = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val coroutineScope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
 
     val accentColor by animateColorAsState(
@@ -388,7 +392,9 @@ fun ConnectScreen(
                 port = uiState.socksPort,
                 copyContentDescription = stringResource(R.string.cd_copy_socks),
                 onCopy = { addr ->
-                    clipboardManager.setText(AnnotatedString(addr))
+                    coroutineScope.launch {
+                        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("SOCKS5", addr)))
+                    }
                     onCopyText("SOCKS5", addr)
                 },
                 modifier = Modifier.fillMaxWidth()
@@ -401,7 +407,9 @@ fun ConnectScreen(
                 port = uiState.httpTunnelPort,
                 copyContentDescription = stringResource(R.string.cd_copy_http),
                 onCopy = { addr ->
-                    clipboardManager.setText(AnnotatedString(addr))
+                    coroutineScope.launch {
+                        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("HTTP Tunnel", addr)))
+                    }
                     onCopyText("HTTP Tunnel", addr)
                 },
                 modifier = Modifier.fillMaxWidth()

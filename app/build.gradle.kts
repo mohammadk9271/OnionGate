@@ -80,8 +80,9 @@ android {
     }
     jniLibs {
       // Required so embedded native Tor/transport binaries can execute cleanly.
-      // Keep x86_64 intact so the streaming Android emulator can run libtor.so.
+      // Exclude unused 32-bit Intel x86 ABI to shrink APK size while keeping x86_64 for the emulator.
       useLegacyPackaging = true
+      excludes += listOf("lib/x86/**")
     }
   }
 }

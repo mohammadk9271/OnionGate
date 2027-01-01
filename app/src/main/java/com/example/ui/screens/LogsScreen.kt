@@ -25,16 +25,18 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import android.content.ClipData
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -43,6 +45,7 @@ import com.example.tor.LogLevel
 import com.example.tor.TorLogEntry
 import com.example.tor.TorUiState
 import com.example.ui.theme.MonoFontFamily
+import kotlinx.coroutines.launch
 
 @Composable
 fun LogsScreen(
@@ -52,7 +55,8 @@ fun LogsScreen(
     onLogsCopied: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val clipboardManager = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val coroutineScope = rememberCoroutineScope()
 
     val filteredLogs by remember(uiState.logs, uiState.logFilter) {
         derivedStateOf {
@@ -96,7 +100,9 @@ fun LogsScreen(
                         val text = filteredLogs.joinToString("\n") {
                             "${it.timestamp} [${it.level.name}] ${it.message}"
                         }
-                        clipboardManager.setText(AnnotatedString(text))
+                        coroutineScope.launch {
+                            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Tor Logs", text)))
+                        }
                         onLogsCopied()
                     },
                     modifier = Modifier.testTag("copy_logs_button")
