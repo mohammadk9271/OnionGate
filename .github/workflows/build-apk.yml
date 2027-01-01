@@ -47,9 +47,9 @@ jobs:
       - name: Build Debug APK
         run: |
           if [ -x ./gradlew ]; then
-            ./gradlew :app:assembleDebug --stacktrace
+            ./gradlew :app:assembleDebug --scan --stacktrace
           else
-            gradle :app:assembleDebug --stacktrace
+            gradle :app:assembleDebug --scan --stacktrace
           fi
 
       - name: Upload APK artifact
