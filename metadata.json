@@ -1,0 +1,6 @@
+{
+  "name": "OnionGate",
+  "description": "A Tor proxy controller powered by tor-android with live bootstrap logs, circuit check, and torrc settings.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
