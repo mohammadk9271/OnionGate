@@ -9,6 +9,7 @@
 -keepclasseswithmembers class * { native <methods>; }
 -keep class org.torproject.android.service.TProxyService { *; }
 -keep class org.torproject.jni.** { *; }
+-keep class com.wgtunnel.hevtunnel.** { *; }
 -keep class IPtProxy.** { *; }
 -keep class go.** { *; }
 -keep class net.freehaven.tor.control.** { *; }

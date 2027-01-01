@@ -1,7 +1,9 @@
 package com.example
 
 import android.Manifest
+import android.app.Activity
 import android.content.pm.PackageManager
+import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -84,17 +86,54 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun OnionGateApp(viewModel: OnionGateViewModel = viewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val vpnState by viewModel.vpnState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val vpnDeniedMessage = stringResource(R.string.vpn_permission_denied)
 
     var currentTab by rememberSaveable { mutableStateOf(AppTab.CONNECT) }
+    var pendingConnectAfterVpn by remember { mutableStateOf(false) }
+
+    val vpnPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            if (pendingConnectAfterVpn) {
+                pendingConnectAfterVpn = false
+                viewModel.toggleConnection()
+            } else {
+                viewModel.setVpnEnabled(true)
+                viewModel.startVpnIfReady()
+            }
+        } else {
+            pendingConnectAfterVpn = false
+            viewModel.setVpnEnabled(false)
+            viewModel.showMessage(vpnDeniedMessage)
+        }
+    }
+
+    val proceedWithTorToggle = {
+        val isStartingFromOff = uiState.connectionState == TorConnectionState.OFF ||
+            uiState.connectionState == TorConnectionState.ERROR
+        if (isStartingFromOff && settings.vpnEnabled) {
+            val prepareIntent = VpnService.prepare(context)
+            if (prepareIntent != null) {
+                pendingConnectAfterVpn = true
+                vpnPermissionLauncher.launch(prepareIntent)
+            } else {
+                viewModel.toggleConnection()
+            }
+        } else {
+            viewModel.toggleConnection()
+        }
+    }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) {
-        viewModel.toggleConnection()
+        proceedWithTorToggle()
     }
 
     val handleToggleConnection = {
@@ -106,12 +145,26 @@ fun OnionGateApp(viewModel: OnionGateViewModel = viewModel()) {
                 Manifest.permission.POST_NOTIFICATIONS
             ) == PackageManager.PERMISSION_GRANTED
             if (granted) {
-                viewModel.toggleConnection()
+                proceedWithTorToggle()
             } else {
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         } else {
-            viewModel.toggleConnection()
+            proceedWithTorToggle()
+        }
+    }
+
+    val handleToggleVpnMode: (Boolean) -> Unit = { enabled ->
+        if (enabled) {
+            val prepareIntent = VpnService.prepare(context)
+            if (prepareIntent != null) {
+                pendingConnectAfterVpn = false
+                vpnPermissionLauncher.launch(prepareIntent)
+            } else {
+                viewModel.setVpnEnabled(true)
+            }
+        } else {
+            viewModel.setVpnEnabled(false)
         }
     }
 
@@ -186,7 +239,10 @@ fun OnionGateApp(viewModel: OnionGateViewModel = viewModel()) {
                 when (currentTab) {
                     AppTab.CONNECT -> ConnectScreen(
                         uiState = uiState,
+                        vpnEnabled = settings.vpnEnabled,
+                        vpnState = vpnState,
                         onToggleConnection = handleToggleConnection,
+                        onToggleVpnMode = handleToggleVpnMode,
                         onNewIdentity = viewModel::requestNewIdentity,
                         onVerifyExitIp = viewModel::verifyExitIp,
                         onCopyText = { label, addr ->

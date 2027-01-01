@@ -18,6 +18,7 @@ class SettingsRepository(private val context: Context) {
         val USE_FIXED_SOCKS_PORT = booleanPreferencesKey("use_fixed_socks_port")
         val EXIT_COUNTRY_CODE = stringPreferencesKey("exit_country_code")
         val CUSTOM_TORRC = stringPreferencesKey("custom_torrc")
+        val VPN_ENABLED = booleanPreferencesKey("vpn_enabled")
     }
 
     val settings: Flow<TorSettings> = context.onionGateDataStore.data.map { prefs ->
@@ -25,7 +26,8 @@ class SettingsRepository(private val context: Context) {
             enableHttpTunnel = prefs[Keys.ENABLE_HTTP_TUNNEL] ?: true,
             useFixedSocksPort = prefs[Keys.USE_FIXED_SOCKS_PORT] ?: false,
             exitCountryCode = prefs[Keys.EXIT_COUNTRY_CODE] ?: "",
-            customTorrc = prefs[Keys.CUSTOM_TORRC] ?: ""
+            customTorrc = prefs[Keys.CUSTOM_TORRC] ?: "",
+            vpnEnabled = prefs[Keys.VPN_ENABLED] ?: false
         )
     }
 
@@ -35,6 +37,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.USE_FIXED_SOCKS_PORT] = settings.useFixedSocksPort
             prefs[Keys.EXIT_COUNTRY_CODE] = settings.exitCountryCode
             prefs[Keys.CUSTOM_TORRC] = settings.customTorrc
+            prefs[Keys.VPN_ENABLED] = settings.vpnEnabled
         }
     }
 

@@ -56,7 +56,8 @@ data class TorSettings(
     val enableHttpTunnel: Boolean = true,
     val useFixedSocksPort: Boolean = false,
     val exitCountryCode: String = "",
-    val customTorrc: String = ""
+    val customTorrc: String = "",
+    val vpnEnabled: Boolean = false
 )
 
 data class TorUiState(

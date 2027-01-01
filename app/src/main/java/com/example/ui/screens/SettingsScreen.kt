@@ -228,7 +228,8 @@ fun SettingsScreen(
                                     enableHttpTunnel = enableHttpTunnel,
                                     useFixedSocksPort = useFixedSocksPort,
                                     exitCountryCode = exitCountryCode,
-                                    customTorrc = customTorrc
+                                    customTorrc = customTorrc,
+                                    vpnEnabled = settings.vpnEnabled
                                 )
                             )
                         },

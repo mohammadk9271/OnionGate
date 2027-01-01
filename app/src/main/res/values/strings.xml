@@ -49,7 +49,20 @@
     <string name="settings_maintenance_title">Maintenance</string>
     <string name="settings_clear_cache_desc">Removes cached Tor consensus and state data to force a fresh bootstrap.</string>
     <string name="settings_about_title">Build &amp; Engine</string>
-    <string name="settings_about_desc">Powered by Guardian Project tor-android (0.4.9.18.1). Includes v2 packaging excludes and JNI ProGuard keep rules.</string>
+    <string name="settings_about_desc">Powered by Guardian Project tor-android (0.4.9.18.1) and hev-socks5-tunnel (2.2.2) VPN mode. Includes v2 packaging excludes and JNI ProGuard keep rules.</string>
+
+    <string name="vpn_mode_title">Device VPN Mode</string>
+    <string name="vpn_mode_desc">Routes all app traffic and DNS through Tor using a local tun2socks VPN tunnel.</string>
+    <string name="vpn_status_active">VPN Active</string>
+    <string name="vpn_status_starting">Starting VPN…</string>
+    <string name="vpn_status_off">VPN Off</string>
+    <string name="vpn_status_error">VPN Error</string>
+    <string name="vpn_tx_label">Upload</string>
+    <string name="vpn_rx_label">Download</string>
+    <string name="vpn_notification_channel">OnionGate VPN</string>
+    <string name="vpn_notification_title">OnionGate VPN Active</string>
+    <string name="vpn_notification_text">Routing device traffic through Tor</string>
+    <string name="vpn_permission_denied">VPN permission is required for device-wide routing</string>
 
     <string name="cd_tor_power_button">Toggle Tor connection</string>
     <string name="cd_copy_socks">Copy SOCKS5 proxy address</string>
