@@ -63,7 +63,6 @@ class SettingsRepository(private val context: Context) {
             }
         }
         lines.add("ClientOnly 1")
-        lines.add("AvoidDiskWrites 1")
         settings.customTorrc.lines()
             .map { it.trim() }
             .filter { it.isNotEmpty() && !it.startsWith("#") }

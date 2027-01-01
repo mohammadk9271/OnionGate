@@ -49,7 +49,7 @@
     <string name="settings_maintenance_title">Maintenance</string>
     <string name="settings_clear_cache_desc">Removes cached Tor consensus and state data to force a fresh bootstrap.</string>
     <string name="settings_about_title">Build &amp; Engine</string>
-    <string name="settings_about_desc">Powered by Guardian Project tor-android (0.4.8.16.1). Includes v2 packaging excludes and JNI ProGuard keep rules.</string>
+    <string name="settings_about_desc">Powered by Guardian Project tor-android (0.4.9.18.1). Includes v2 packaging excludes and JNI ProGuard keep rules.</string>
 
     <string name="cd_tor_power_button">Toggle Tor connection</string>
     <string name="cd_copy_socks">Copy SOCKS5 proxy address</string>

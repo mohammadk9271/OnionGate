@@ -398,6 +398,9 @@ class TorController(
         if (monitorJob?.isActive == true) return
         monitorJob = scope.launch {
             while (isActive) {
+                if (!File(appContext.cacheDir, "TorService").exists()) {
+                    ensureTorDirectories()
+                }
                 attachEventListenerIfReady()
                 val svc = torService
                 if (svc != null) {
